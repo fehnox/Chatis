@@ -1,0 +1,345 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Chat Único</title>
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:wght@400;600;700&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#13151b;--panel:#1b1e27;--line:#2a2e3a;--tx:#e9e7e2;--mute:#8b90a0;--tw:#9146ff;--kk:#53fc18;--yt:#ff3d3d;--hl:#3a3320}
+*{box-sizing:border-box}
+html,body{height:100%;margin:0}
+body{background:var(--bg);color:var(--tx);font:15px/1.45 "Bricolage Grotesque",system-ui,sans-serif;display:flex;flex-direction:column}
+header{display:flex;align-items:center;gap:10px;padding:10px 14px;border-bottom:1px solid var(--line);flex-wrap:wrap}
+header h1{font-size:17px;margin:0 auto 0 0;font-weight:700}
+button{font:inherit;background:var(--panel);color:var(--tx);border:1px solid var(--line);border-radius:8px;padding:6px 12px;cursor:pointer}
+button:hover{border-color:var(--mute)}
+button:focus-visible,input:focus-visible{outline:2px solid #fff;outline-offset:2px}
+button.on{background:var(--tx);color:var(--bg);border-color:var(--tx)}
+.chip{display:inline-flex;align-items:center;gap:6px}
+.dot{width:9px;height:9px;border-radius:50%;background:var(--line)}
+.dot.ok{background:#3ddc84}.dot.try{background:#f5b942}.dot.err{background:var(--yt)}
+#panel{display:none;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:12px;padding:12px 14px;border-bottom:1px solid var(--line);background:var(--panel)}
+#panel.open{display:grid}
+.card{border-left:4px solid var(--c);padding:2px 0 2px 12px;display:flex;flex-direction:column;gap:6px}
+.card h2{font-size:15px;margin:0}
+.card small{color:var(--mute)}
+input[type=text],input[type=password]{width:100%;background:var(--bg);color:var(--tx);border:1px solid var(--line);border-radius:8px;padding:7px 10px;font:inherit}
+select,input[type=number],input[type=file]{background:var(--bg);color:var(--tx);border:1px solid var(--line);border-radius:8px;padding:6px 8px;font:inherit}
+input[type=range]{accent-color:var(--tx)}
+.row{display:flex;gap:6px;align-items:center}
+.set{grid-column:1/-1;display:flex;gap:14px;flex-wrap:wrap;align-items:center;border-top:1px solid var(--line);padding-top:10px}
+.set label{display:flex;gap:6px;align-items:center}
+.set input[type=text]{width:260px}
+.set input[type=number]{width:76px}
+.set input[type=file]{max-width:230px}
+.set small{color:var(--mute)}
+#wrap{position:relative;flex:1;min-height:0}
+#chat{height:100%;overflow-y:auto;padding:8px 0}
+.msg{display:flex;gap:8px;padding:3px 14px 3px 11px;border-left:3px solid var(--c);word-break:break-word}
+.msg.hl{background:var(--hl)}
+.msg time{color:var(--mute);font-size:12px;min-width:38px;padding-top:2px}
+.msg b{font-weight:700}
+.msg img{height:1.5em;vertical-align:middle;margin:0 1px}
+.ev{margin:6px 14px;padding:8px 12px;border:1px solid var(--c);border-radius:10px;background:var(--panel)}
+.ev strong{display:block}
+.ev span{color:var(--mute)}
+.sys{color:var(--mute);padding:3px 14px;font-size:13px}
+#more{position:absolute;bottom:12px;left:50%;transform:translateX(-50%);display:none;background:var(--tx);color:var(--bg);font-weight:600}
+#toasts{position:fixed;top:12px;right:12px;display:flex;flex-direction:column;gap:8px;z-index:9;max-width:340px}
+.toast{background:var(--panel);border:1px solid var(--c);border-left-width:5px;border-radius:10px;padding:10px 12px;box-shadow:0 6px 24px #0008;animation:in .2s ease-out}
+.toast strong{display:block}
+@keyframes in{from{transform:translateX(30px);opacity:0}}
+@media (prefers-reduced-motion:reduce){.toast{animation:none}}
+.f-twitch .msg[data-p=twitch],.f-twitch .ev[data-p=twitch],.f-kick .msg[data-p=kick],.f-kick .ev[data-p=kick],.f-youtube .msg[data-p=youtube],.f-youtube .ev[data-p=youtube]{display:none}
+</style>
+</head>
+<body>
+<header>
+  <h1>Chat Único</h1>
+  <span class="chip"><i class="dot" id="d-twitch"></i>Twitch</span>
+  <span class="chip"><i class="dot" id="d-kick"></i>Kick</span>
+  <span class="chip"><i class="dot" id="d-youtube"></i>YouTube</span>
+  <button id="btnPanel">Conexões e opções</button>
+</header>
+
+<section id="panel">
+  <div class="card" style="--c:var(--tw)">
+    <h2>Twitch</h2>
+    <input type="text" id="twCh" placeholder="nome do canal" aria-label="Canal da Twitch">
+    <div class="row"><button id="twGo">Conectar</button><button id="twStop">Parar</button></div>
+    <small>Não precisa de login para ler o chat.</small>
+  </div>
+  <div class="card" style="--c:var(--kk)">
+    <h2>Kick</h2>
+    <input type="text" id="kkCh" placeholder="nome do canal (ou ID do chatroom)" aria-label="Canal da Kick">
+    <div class="row"><button id="kkGo">Conectar</button><button id="kkStop">Parar</button></div>
+    <small>Se o nome falhar, use o número do chatroom (explico no texto da resposta).</small>
+  </div>
+  <div class="card" style="--c:var(--yt)">
+    <h2>YouTube</h2>
+    <input type="text" id="ytVid" placeholder="link ou ID da live" aria-label="Link da live do YouTube">
+    <input type="password" id="ytKey" placeholder="chave da API do YouTube" aria-label="Chave da API">
+    <div class="row"><button id="ytGo">Conectar</button><button id="ytStop">Parar</button></div>
+  </div>
+  <div class="set">
+    <label><input type="checkbox" id="oSound" checked> Ativar som</label>
+    <label><input type="checkbox" id="oSys" checked> Notificação do sistema</label>
+    <label><input type="checkbox" id="oNotifyAll" checked> Notificar todas as mensagens</label>
+    <label>Som das mensagens
+      <select id="oMsgSound">
+        <option value="ding">Ding</option><option value="pop">Pop</option><option value="bell">Sino</option>
+        <option value="coin">Moeda</option><option value="drop">Gota</option><option value="custom" disabled>Personalizado</option>
+      </select>
+    </label>
+    <button id="testMsgSound" type="button">Testar</button>
+    <label>Som de eventos/destaques
+      <select id="oAlertSound">
+        <option value="ding">Ding</option><option value="pop">Pop</option><option value="bell">Sino</option>
+        <option value="coin">Moeda</option><option value="drop">Gota</option><option value="custom" disabled>Personalizado</option>
+      </select>
+    </label>
+    <button id="testAlertSound" type="button">Testar</button>
+    <label>Volume <input type="range" id="oVolume" min="0" max="100" value="50"><output id="volumeValue">50%</output></label>
+    <label>Intervalo entre sons (s) <input type="number" id="oInterval" min="0.1" max="10" step="0.1" value="1"></label>
+    <label>Som personalizado (MP3/WAV/OGG) <input type="file" id="oCustomSound" accept=".mp3,.wav,.ogg,audio/mpeg,audio/wav,audio/ogg"></label>
+    <small id="soundStatus" role="status" aria-live="polite"></small>
+    <label>Palavras de destaque <input type="text" id="oWords" placeholder="meunome, @meunome, !sorteio"></label>
+    <button data-f="twitch" class="on">Twitch</button>
+    <button data-f="kick" class="on">Kick</button>
+    <button data-f="youtube" class="on">YouTube</button>
+    <button id="clear">Limpar chat</button>
+  </div>
+</section>
+
+<div id="wrap">
+  <div id="chat" aria-live="polite"></div>
+  <button id="more">Ir para o fim ↓</button>
+</div>
+<div id="toasts"></div>
+
+<script>
+const COL={twitch:'#9146ff',kick:'#53fc18',youtube:'#ff3d3d'};
+const $=id=>document.getElementById(id);
+const store={get(k){try{return localStorage.getItem(k)}catch{return null}},set(k,v){try{localStorage.setItem(k,v);return true}catch{return false}}};
+const chat=$('chat'),MAX=600;
+let stick=true;
+
+/* ---------- Opções salvas ---------- */
+['twCh','kkCh','ytVid','ytKey','oWords'].forEach(i=>{const v=store.get(i);if(v!==null)$(i).value=v;$(i).addEventListener('change',()=>store.set(i,$(i).value))});
+['oSound','oSys','oNotifyAll'].forEach(i=>{const v=store.get(i);if(v!==null)$(i).checked=v==='1';$(i).addEventListener('change',()=>{store.set(i,$(i).checked?'1':'0');if(i==='oSys'&&$(i).checked&&'Notification'in window)Notification.requestPermission()})});
+const SOUND_NAMES=['ding','pop','bell','coin','drop','custom'];
+['oMsgSound','oAlertSound'].forEach(i=>{const v=store.get(i);if(v!==null&&SOUND_NAMES.includes(v)&&$(i).querySelector(`option[value="${v}"]`)&&!$(i).querySelector(`option[value="${v}"]`).disabled)$(i).value=v;$(i).addEventListener('change',()=>store.set(i,$(i).value))});
+const storedVolume=store.get('oVolume'),savedVolume=Number(storedVolume);if(storedVolume!==null&&Number.isFinite(savedVolume)&&savedVolume>=0&&savedVolume<=100)$('oVolume').value=String(savedVolume);
+$('volumeValue').value=$('oVolume').value+'%';
+$('oVolume').addEventListener('input',()=>{$('volumeValue').value=$('oVolume').value+'%';store.set('oVolume',$('oVolume').value)});
+const storedInterval=store.get('oInterval'),savedInterval=Number(storedInterval);if(storedInterval!==null&&Number.isFinite(savedInterval)&&savedInterval>=0.1&&savedInterval<=10)$('oInterval').value=String(savedInterval);
+$('oInterval').addEventListener('change',()=>{const v=Number($('oInterval').value);if($('oInterval').value===''||!Number.isFinite(v)||v<0.1||v>10){$('oInterval').value='1';$('soundStatus').textContent='Use um intervalo entre 0,1 e 10 segundos.'}store.set('oInterval',$('oInterval').value)});
+let customSound=store.get('oCustomSound')||'';
+const customSoundValid=data=>/^data:audio\/(?:mpeg|wav|x-wav|ogg);base64,/i.test(data)&&data.length<=Math.ceil(1024*1024/3)*4+100;
+if(!customSoundValid(customSound))customSound='';
+function updateCustomSoundOptions(){document.querySelectorAll('#oMsgSound option[value="custom"],#oAlertSound option[value="custom"]').forEach(o=>o.disabled=!customSound)}
+updateCustomSoundOptions();
+$('oCustomSound').addEventListener('change',()=>{
+  const file=$('oCustomSound').files[0];if(!file)return;
+  if(file.size>1024*1024){$('soundStatus').textContent='Arquivo grande demais. O limite é 1 MB.';$('oCustomSound').value='';return}
+  const ext=file.name.split('.').pop().toLowerCase(),mime={mp3:'audio/mpeg',wav:'audio/wav',ogg:'audio/ogg'}[ext];
+  if(!mime){$('soundStatus').textContent='Formato inválido. Escolha um arquivo MP3, WAV ou OGG.';$('oCustomSound').value='';return}
+  const reader=new FileReader();
+  reader.onload=()=>{const data=String(reader.result).replace(/^data:[^;,]*/,`data:${mime}`);if(!customSoundValid(data)||!store.set('oCustomSound',data)){$('soundStatus').textContent='Não foi possível salvar o som. Libere espaço no armazenamento e tente novamente.';return}customSound=data;updateCustomSoundOptions();$('soundStatus').textContent='Som personalizado salvo.'};
+  reader.onerror=()=>{$('soundStatus').textContent='Não foi possível ler o arquivo de som.'};
+  reader.readAsDataURL(file);
+});
+$('btnPanel').onclick=()=>$('panel').classList.toggle('open');
+document.querySelectorAll('[data-f]').forEach(b=>b.onclick=()=>{b.classList.toggle('on');document.body.classList.toggle('f-'+b.dataset.f,!b.classList.contains('on'))});
+$('clear').onclick=()=>chat.replaceChildren();
+if(!$('twCh').value&&!$('kkCh').value&&!$('ytVid').value)$('panel').classList.add('open');
+
+/* ---------- Rolagem ---------- */
+chat.addEventListener('scroll',()=>{stick=chat.scrollHeight-chat.scrollTop-chat.clientHeight<40;$('more').style.display=stick?'none':'block'});
+$('more').onclick=()=>{stick=true;chat.scrollTop=chat.scrollHeight};
+function push(el){chat.appendChild(el);while(chat.children.length>MAX)chat.firstChild.remove();if(stick)chat.scrollTop=chat.scrollHeight}
+
+/* ---------- Renderização ---------- */
+const hhmm=()=>new Date().toLocaleTimeString('pt-BR',{hour:'2-digit',minute:'2-digit'});
+function mk(tag,cls,p){const e=document.createElement(tag);if(cls)e.className=cls;if(p){e.dataset.p=p;e.style.setProperty('--c',COL[p])}return e}
+function fill(el,parts){parts.forEach(x=>{if(x.img){const i=document.createElement('img');i.src=x.img;i.alt=x.alt||'';i.title=x.alt||'';el.appendChild(i)}else el.appendChild(document.createTextNode(x.t))})}
+function isHL(text){const w=($('oWords').value||'').split(',').map(s=>s.trim().toLowerCase()).filter(Boolean);const t=text.toLowerCase();return w.some(x=>t.includes(x))}
+function addMsg(p,user,color,parts){
+  const plain=parts.map(x=>x.t||x.alt||'').join('');
+  const hl=isHL(plain);
+  const row=mk('div','msg'+(hl?' hl':''),p);
+  const t=document.createElement('time');t.textContent=hhmm();
+  const body=document.createElement('div');
+  const n=document.createElement('b');n.textContent=user;n.style.color=color||'#cfd3e0';
+  body.append(n,': ');fill(body,parts);
+  row.append(t,body);push(row);
+  if($('oNotifyAll').checked)notify(p,user,plain,{kind:hl?'alert':'message',duration:hl?8000:4000,compact:true,systemTitle:hl?'Destaque de '+user:user});
+  else if(hl)notify(p,'Destaque de '+user,plain,{kind:'alert',duration:8000});
+}
+function addEvent(p,title,body){
+  const e=mk('div','ev',p);
+  const s=document.createElement('strong');s.textContent=title;e.appendChild(s);
+  if(body){const b=document.createElement('span');b.textContent=body;e.appendChild(b)}
+  push(e);notify(p,title,body,{kind:'alert',duration:8000});
+}
+function sys(txt){const d=document.createElement('div');d.className='sys';d.textContent=txt;push(d)}
+
+/* ---------- Notificações (toast + som + sistema) ---------- */
+let ac,lastSoundAt=-Infinity;
+const soundPatterns={
+  ding:[[880,0,.2],[1175,.12,.28]],
+  pop:[[520,0,.1],[350,.07,.16]],
+  bell:[[660,0,.25],[990,.18,.38]],
+  coin:[[988,0,.14],[1318,.12,.16],[1568,.24,.3]],
+  drop:[[880,0,.12],[660,.1,.16],[440,.22,.28]]
+};
+async function playSound(name){
+  const volume=Number($('oVolume').value)/100;if(volume<=0)return;
+  try{
+    if(name==='custom'){
+      if(!customSound)throw new Error('Selecione um arquivo personalizado primeiro.');
+      const audio=new Audio(customSound);audio.volume=volume;await audio.play();return;
+    }
+    const AudioContextClass=window.AudioContext||window.webkitAudioContext;
+    if(!AudioContextClass)throw new Error('WebAudio não está disponível.');
+    ac=ac||new AudioContextClass();if(ac.state==='suspended')await ac.resume();
+    const now=ac.currentTime,master=ac.createGain();master.gain.value=volume;master.connect(ac.destination);
+    (soundPatterns[name]||soundPatterns.ding).forEach(([frequency,delay,duration])=>{
+      const start=now+delay,o=ac.createOscillator(),g=ac.createGain();
+      o.type=name==='pop'?'triangle':'sine';o.frequency.setValueAtTime(frequency,start);
+      g.gain.setValueAtTime(.0001,start);g.gain.exponentialRampToValueAtTime(.18,start+.015);g.gain.exponentialRampToValueAtTime(.0001,start+duration);
+      o.connect(g).connect(master);o.start(start);o.stop(start+duration);
+    });
+  }catch(e){$('soundStatus').textContent='Não foi possível tocar o som: '+e.message}
+}
+function beep(kind='alert',force=false){
+  if(!force&&!$('oSound').checked)return;
+  const now=performance.now(),interval=Number($('oInterval').value)*1000;
+  if(!force&&now-lastSoundAt<interval)return;
+  lastSoundAt=now;
+  void playSound($(kind==='message'?'oMsgSound':'oAlertSound').value);
+}
+function notify(p,title,body,options={}){
+  const t=mk('div','toast',p);
+  const toasts=$('toasts');while(toasts.children.length>=5)toasts.firstElementChild.remove();
+  const s=document.createElement('strong');s.textContent=options.compact?`${title}: ${(body||'')}`.slice(0,160):title;t.appendChild(s);
+  if(body&&!options.compact){const b=document.createElement('span');b.textContent=body.slice(0,160);t.appendChild(b)}
+  toasts.appendChild(t);setTimeout(()=>t.remove(),options.duration||8000);t.onclick=()=>t.remove();
+  beep(options.kind||'alert');
+  if($('oSys').checked&&'Notification'in window&&Notification.permission==='granted'&&document.hidden)new Notification(options.systemTitle||title,{body:body||''});
+}
+$('testMsgSound').onclick=()=>beep('message',true);
+$('testAlertSound').onclick=()=>beep('alert',true);
+const status=(p,s)=>{$('d-'+p).className='dot '+s};
+
+/* ---------- Twitch (IRC por WebSocket, anônimo) ---------- */
+let tw=null,twOn=false;
+function ircParse(line){
+  let tags={};
+  if(line[0]==='@'){const i=line.indexOf(' ');line.slice(1,i).split(';').forEach(kv=>{const j=kv.indexOf('=');tags[kv.slice(0,j)]=kv.slice(j+1)});line=line.slice(i+1)}
+  let prefix='';if(line[0]===':'){const i=line.indexOf(' ');prefix=line.slice(1,i);line=line.slice(i+1)}
+  let trailing=null;const ti=line.indexOf(' :');if(ti>-1){trailing=line.slice(ti+2);line=line.slice(0,ti)}
+  const parts=line.split(' ');return{tags,prefix,cmd:parts[0],trailing}
+}
+const unesc=s=>(s||'').replace(/\\s/g,' ').replace(/\\:/g,';').replace(/\\\\/g,'\\');
+function twParts(text,emotes){
+  const chars=Array.from(text);const ranges=[];
+  if(emotes)emotes.split('/').forEach(e=>{const[id,list]=e.split(':');list.split(',').forEach(r=>{const[a,b]=r.split('-').map(Number);ranges.push({a,b,id})})});
+  ranges.sort((x,y)=>x.a-y.a);const out=[];let pos=0;
+  ranges.forEach(r=>{if(r.a>pos)out.push({t:chars.slice(pos,r.a).join('')});out.push({img:`https://static-cdn.jtvnw.net/emoticons/v2/${r.id}/default/dark/1.0`,alt:chars.slice(r.a,r.b+1).join('')});pos=r.b+1});
+  if(pos<chars.length)out.push({t:chars.slice(pos).join('')});return out;
+}
+function twStart(){
+  const ch=$('twCh').value.trim().toLowerCase().replace(/^#/,'');if(!ch)return;
+  twStop(true);twOn=true;status('twitch','try');
+  tw=new WebSocket('wss://irc-ws.chat.twitch.tv:443');
+  tw.onopen=()=>{tw.send('CAP REQ :twitch.tv/tags twitch.tv/commands');tw.send('NICK justinfan'+Math.floor(Math.random()*90000+10000));tw.send('JOIN #'+ch)};
+  tw.onmessage=ev=>ev.data.split('\r\n').filter(Boolean).forEach(l=>{
+    const m=ircParse(l);
+    if(m.cmd==='PING')tw.send('PONG :tmi.twitch.tv');
+    else if(m.cmd==='JOIN'){status('twitch','ok');sys('Twitch: conectado em #'+ch)}
+    else if(m.cmd==='PRIVMSG'){
+      let text=m.trailing||'';
+      if(text.startsWith('\u0001ACTION')){text=text.replace(/^\u0001ACTION /,'').replace(/\u0001$/,'')}
+      addMsg('twitch',m.tags['display-name']||m.prefix.split('!')[0],m.tags.color||null,twParts(text,m.tags.emotes));
+    }else if(m.cmd==='USERNOTICE'){
+      addEvent('twitch',unesc(m.tags['system-msg'])||'Evento na Twitch',m.trailing||'');
+    }
+  });
+  tw.onclose=()=>{status('twitch',twOn?'err':'');if(twOn){sys('Twitch: reconectando…');setTimeout(()=>twOn&&twStart(),3000)}};
+}
+function twStop(quiet){twOn=false;if(tw){tw.onclose=null;tw.close();tw=null}status('twitch','');if(!quiet)sys('Twitch: desconectado')}
+$('twGo').onclick=twStart;$('twStop').onclick=()=>twStop();
+
+/* ---------- Kick (Pusher público) ---------- */
+let kk=null,kkOn=false;
+async function kkChatroomId(v){
+  if(/^\d+$/.test(v))return v;
+  if(window.api){try{return await window.api.kickChatroom(v)}catch{}}
+  try{const r=await fetch('https://kick.com/api/v2/channels/'+encodeURIComponent(v));const j=await r.json();return String(j.chatroom.id)}catch{return null}
+}
+async function kkStart(){
+  const v=$('kkCh').value.trim().toLowerCase();if(!v)return;
+  kkStop(true);kkOn=true;status('kick','try');
+  const id=await kkChatroomId(v);
+  if(!id){status('kick','err');kkOn=false;sys('Kick: não consegui achar o chatroom pelo nome (o Kick bloqueia isso no navegador). Cole o número do chatroom no campo.');return}
+  kk=new WebSocket('wss://ws-us2.pusher.com/app/32cbd69e4b950bf97679?protocol=7&client=js&version=8.4.0&flash=false');
+  kk.onmessage=ev=>{
+    const m=JSON.parse(ev.data);let d=m.data;if(typeof d==='string'){try{d=JSON.parse(d)}catch{}}
+    if(m.event==='pusher:connection_established'){kk.send(JSON.stringify({event:'pusher:subscribe',data:{auth:'',channel:'chatrooms.'+id+'.v2'}}))}
+    else if(m.event==='pusher:subscription_succeeded'){status('kick','ok');sys('Kick: conectado (chatroom '+id+')')}
+    else if(m.event==='pusher:ping')kk.send(JSON.stringify({event:'pusher:pong',data:{}}));
+    else if(m.event==='App\\Events\\ChatMessageEvent'){
+      const parts=[];const re=/\[emote:(\d+):([^\]]+)\]/g;let last=0,x;const c=d.content||'';
+      while((x=re.exec(c))){if(x.index>last)parts.push({t:c.slice(last,x.index)});parts.push({img:`https://files.kick.com/emotes/${x[1]}/fullsize`,alt:x[2]});last=re.lastIndex}
+      if(last<c.length)parts.push({t:c.slice(last)});
+      addMsg('kick',d.sender.username,d.sender.identity&&d.sender.identity.color,parts);
+    }else if(m.event==='App\\Events\\SubscriptionEvent')addEvent('kick',d.username+' se inscreveu!',d.months>1?d.months+' meses':'');
+    else if(m.event==='App\\Events\\GiftedSubscriptionsEvent')addEvent('kick',(d.gifter_username||'Alguém')+' deu '+((d.gifted_usernames||[]).length)+' sub(s) de presente!',(d.gifted_usernames||[]).join(', '));
+  };
+  kk.onclose=()=>{status('kick',kkOn?'err':'');if(kkOn){sys('Kick: reconectando…');setTimeout(()=>kkOn&&kkStart(),3000)}};
+}
+function kkStop(quiet){kkOn=false;if(kk){kk.onclose=null;kk.close();kk=null}status('kick','');if(!quiet)sys('Kick: desconectado')}
+$('kkGo').onclick=kkStart;$('kkStop').onclick=()=>kkStop();
+
+/* ---------- YouTube (API v3, com polling) ---------- */
+let ytOn=false,ytTimer=null;
+const ytId=s=>{const m=s.match(/(?:v=|youtu\.be\/|live\/)([\w-]{11})/);return m?m[1]:s.trim()};
+async function ytStart(){
+  const key=$('ytKey').value.trim(),vid=ytId($('ytVid').value);if(!key||!vid)return;
+  ytStop(true);ytOn=true;status('youtube','try');
+  try{
+    const r=await fetch(`https://www.googleapis.com/youtube/v3/videos?part=liveStreamingDetails&id=${vid}&key=${key}`);
+    const j=await r.json();if(j.error)throw new Error(j.error.message);
+    const lc=j.items&&j.items[0]&&j.items[0].liveStreamingDetails&&j.items[0].liveStreamingDetails.activeLiveChatId;
+    if(!lc)throw new Error('Essa transmissão não tem chat ao vivo ativo.');
+    status('youtube','ok');sys('YouTube: conectado');
+    let token='',first=true;
+    const poll=async()=>{
+      if(!ytOn)return;let wait=6000;
+      try{
+        const r=await fetch(`https://www.googleapis.com/youtube/v3/liveChat/messages?liveChatId=${lc}&part=snippet,authorDetails&maxResults=200${token?'&pageToken='+token:''}&key=${key}`);
+        const j=await r.json();if(j.error)throw new Error(j.error.message);
+        token=j.nextPageToken;wait=Math.max(j.pollingIntervalMillis||6000,6000);
+        if(!first)j.items.forEach(it=>{
+          const s=it.snippet,a=it.authorDetails.displayName;
+          if(s.type==='textMessageEvent')addMsg('youtube',a,null,[{t:s.displayMessage}]);
+          else if(s.type==='superChatEvent')addEvent('youtube',a+' enviou um Super Chat de '+s.superChatDetails.amountDisplayString,s.superChatDetails.userComment||'');
+          else if(s.type==='newSponsorEvent')addEvent('youtube',a+' virou membro!','');
+          else if(s.type==='memberMilestoneChatEvent')addEvent('youtube',a+' completou um marco de membro',s.memberMilestoneChatDetails&&s.memberMilestoneChatDetails.userComment||'');
+          else if(s.type==='giftMembershipReceivedEvent')addEvent('youtube',a+' ganhou uma assinatura de presente','');
+        });
+        first=false;
+      }catch(e){status('youtube','err');sys('YouTube: '+e.message);wait=15000}
+      if(ytOn)ytTimer=setTimeout(poll,wait);
+    };poll();
+  }catch(e){status('youtube','err');ytOn=false;sys('YouTube: '+e.message)}
+}
+function ytStop(quiet){ytOn=false;clearTimeout(ytTimer);status('youtube','');if(!quiet)sys('YouTube: desconectado')}
+$('ytGo').onclick=ytStart;$('ytStop').onclick=()=>ytStop();
+
+if('Notification'in window&&Notification.permission==='default')document.addEventListener('click',()=>Notification.requestPermission(),{once:true});
+</script>
+</body>
+</html>

@@ -1,0 +1,12 @@
+COMO USAR (Windows)
+
+1) Instale o Node.js (versão LTS): https://nodejs.org
+2) Abra a pasta que contém o arquivo "package.json" (junto de "main.js" e "index.html").
+   No Explorer, clique na barra de endereço, digite "cmd" e pressione Enter.
+3) Rode uma vez:   npm install
+4) Para abrir o programa:   npm start
+5) Para gerar um .exe que você abre com dois cliques (sem precisar de Node depois):
+   npm run build
+   O arquivo vai aparecer na pasta "dist".
+
+Dica: dentro do programa, Ctrl+T liga/desliga "sempre no topo".

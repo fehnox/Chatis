@@ -1,0 +1,26 @@
+{
+  "name": "chat-unico",
+  "version": "1.0.0",
+  "description": "Chat único: Twitch + Kick + YouTube",
+  "main": "main.js",
+  "scripts": {
+    "start": "electron .",
+    "build": "electron-builder --win portable"
+  },
+  "devDependencies": {
+    "electron": "^33.0.0",
+    "electron-builder": "^25.0.0"
+  },
+  "build": {
+    "appId": "com.meu.chatunico",
+    "productName": "Chat Unico",
+    "files": [
+      "main.js",
+      "preload.js",
+      "index.html"
+    ]
+  },
+  "allowScripts": {
+    "electron@33.4.11": true
+  }
+}
