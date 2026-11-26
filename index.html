@@ -227,7 +227,11 @@ function notify(p,title,body,options={}){
   if(body&&!options.compact){const b=document.createElement('span');b.textContent=body.slice(0,160);t.appendChild(b)}
   toasts.appendChild(t);setTimeout(()=>t.remove(),options.duration||8000);t.onclick=()=>t.remove();
   beep(options.kind||'alert');
-  if($('oSys').checked&&'Notification'in window&&Notification.permission==='granted'&&document.hidden)new Notification(options.systemTitle||title,{body:body||''});
+  if($('oSys').checked&&(document.hidden||!document.hasFocus())){
+    const systemTitle=options.systemTitle||title;
+    if(window.api&&window.api.showSystemNotification)window.api.showSystemNotification(systemTitle,body||'',p);
+    else if('Notification'in window&&Notification.permission==='granted')new Notification(systemTitle,{body:body||''});
+  }
 }
 $('testMsgSound').onclick=()=>beep('message',true);
 $('testAlertSound').onclick=()=>beep('alert',true);

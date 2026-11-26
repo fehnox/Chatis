@@ -10,3 +10,8 @@ COMO USAR (Windows)
    O arquivo vai aparecer na pasta "dist".
 
 Dica: dentro do programa, Ctrl+T liga/desliga "sempre no topo".
+Ao fechar no X, o Chat Único fica rodando na bandeja do Windows para continuar
+recebendo mensagens e notificações. Clique no ícone da bandeja para reabrir;
+use "Sair" no menu do ícone para encerrar o programa.
+Deixe "Notificação do sistema" ativada nas opções e permita notificações do
+Windows para o aplicativo.
